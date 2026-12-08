@@ -50,29 +50,40 @@ function loadPage(page, event = null) {
 
 const homeMarkup = document.querySelector('#container')?.innerHTML;
 
-function loadBlogPost(slug, event) {
+function loadBlogPost(slug, event, isJapanese = document.documentElement.lang === 'ja') {
+  const postPath = `/posts/${slug}${isJapanese ? '.ja' : ''}.html`;
+
   if (event) {
     event.preventDefault();
-    history.pushState({ slug }, '', `/${slug}`);
+    history.pushState({ slug }, '', postPath);
   }
 
-  const isJapanese = document.documentElement.lang === 'ja';
-
-  // Choose the correct post file
-  const postFile = isJapanese ? `posts/${slug}.ja.html` : `posts/${slug}.html`;
-
-  fetch(postFile)
+  fetch(postPath)
     .then(res => {
       if (!res.ok) throw new Error("Post not found");
       return res.text();
     })
     .then(html => {
-      document.querySelector('#container').innerHTML = `
-        <div class="post-content">
-          <a href="/" id="back-to-index" onclick="goBack(); return false;">← Back</a>
-          ${html}
-        </div>
-      `;
+      const postMarkup = document.createElement('div');
+      postMarkup.innerHTML = html;
+
+      const backLinks = postMarkup.querySelectorAll('#back-to-index');
+      backLinks.forEach((link, index) => {
+        if (index > 0) link.remove();
+      });
+
+      if (backLinks.length === 0) {
+        const postContent = postMarkup.querySelector('.post-content');
+        if (postContent) {
+          const backLink = document.createElement('a');
+          backLink.href = '/';
+          backLink.id = 'back-to-index';
+          backLink.textContent = '← Back';
+          postContent.prepend(backLink);
+        }
+      }
+
+      document.querySelector('#container').innerHTML = postMarkup.innerHTML;
     })
     .catch(error => {
       console.error('Unable to load post:', error);
@@ -81,10 +92,10 @@ function loadBlogPost(slug, event) {
 }
 
 function renderRoute() {
-  const slug = window.location.pathname.replace(/^\/|\/$/g, '');
+  const postMatch = window.location.pathname.match(/^\/posts\/([a-z0-9-]+)(\.ja)?\.html$/);
 
-  if (slug && slug !== 'index.html' && slug !== 'index.ja.html') {
-    loadBlogPost(slug);
+  if (postMatch) {
+    loadBlogPost(postMatch[1], null, Boolean(postMatch[2]));
   } else if (homeMarkup) {
     document.querySelector('#container').innerHTML = homeMarkup;
     setupLanguageSwitcher();
