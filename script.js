@@ -48,11 +48,15 @@ function loadPage(page, event = null) {
 
 // Blog post loading
 
-function loadBlogPost(slug, event) {
-  event.preventDefault();
+const homeMarkup = document.querySelector('#container')?.innerHTML;
 
-  // Check if current page is Japanese
-  const isJapanese = window.location.pathname.endsWith('.ja.html');
+function loadBlogPost(slug, event) {
+  if (event) {
+    event.preventDefault();
+    history.pushState({ slug }, '', `/${slug}`);
+  }
+
+  const isJapanese = document.documentElement.lang === 'ja';
 
   // Choose the correct post file
   const postFile = isJapanese ? `posts/${slug}.ja.html` : `posts/${slug}.html`;
@@ -65,35 +69,31 @@ function loadBlogPost(slug, event) {
     .then(html => {
       document.querySelector('#container').innerHTML = `
         <div class="post-content">
-          <a href="#" id="back-to-index" onclick="goBack(); return false;">← Back</a>
+          <a href="/" id="back-to-index" onclick="goBack(); return false;">← Back</a>
           ${html}
         </div>
       `;
     })
-    .catch(() => {
+    .catch(error => {
+      console.error('Unable to load post:', error);
       document.querySelector('#container').innerHTML = "<p>404</p>";
-    });    document.querySelector('#container').innerHTML = `
-      <div class="post-content">
-        <a href="#" id="back-to-index" onclick="goBack(); return false;">← Back</a>
-        ${html}
-      </div>
-    `;
+    });
 }
 
-// Language switcher
-document.addEventListener('DOMContentLoaded', function() {
+function renderRoute() {
+  const slug = window.location.pathname.replace(/^\/|\/$/g, '');
+
+  if (slug && slug !== 'index.html' && slug !== 'index.ja.html') {
+    loadBlogPost(slug);
+  } else if (homeMarkup) {
+    document.querySelector('#container').innerHTML = homeMarkup;
+    setupLanguageSwitcher();
+  }
+}
+
+function setupLanguageSwitcher() {
   const enBtn = document.getElementById('lang-en');
   const jaBtn = document.getElementById('lang-ja');
-
-  function getBaseName(path) {
-    // e.g. /posts/about.html or /posts/about.ja.html -> about
-    return path.split('/').pop().replace('.ja.html', '').replace('.html', '');
-  }
-
-  function getDir(path) {
-    // e.g. /posts/about.html -> /posts/
-    return path.substring(0, path.lastIndexOf('/') + 1);
-  }
 
   if (enBtn && jaBtn) {
     enBtn.addEventListener('click', function() {
@@ -112,14 +112,13 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
   }
-});
-
-function goBack() {
-  // If on a ja page, go to index.ja.html, else index.html
-  if (window.location.pathname.endsWith('.ja.html')) {
-    window.location.href = '/index.ja.html';
-  } else {
-    window.location.href = '/index.html';
-  }
 }
 
+// Language switcher and clean post routes
+window.addEventListener('popstate', renderRoute);
+renderRoute();
+
+function goBack() {
+  history.pushState({}, '', '/');
+  renderRoute();
+}
