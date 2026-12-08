@@ -266,6 +266,10 @@ footer p {
 }
 
 @media (max-width: 900px) {
+  .post-body {
+    grid-template-columns: repeat(1, 1fr);
+  }
+
   .post-preview img,
   .post-body img,
   .post-image {
